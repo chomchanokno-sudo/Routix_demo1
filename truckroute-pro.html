@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TruckRoute Pro — ระบบวางแผนเส้นทางรถบรรทุก</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111520;
+    --card: #161b28;
+    --border: #1e2a3a;
+    --accent: #f5a623;
+    --accent2: #00d4ff;
+    --accent3: #00e676;
+    --danger: #ff4757;
+    --text: #e8eaf0;
+    --muted: #5a6a80;
+    --route-a: #f5a623;
+    --route-b: #00d4ff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Sarabun', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app { position: relative; z-index: 1; }
+
+header {
+  background: linear-gradient(135deg, #0d1520 0%, #111827 100%);
+  border-bottom: 2px solid var(--accent);
+  padding: 0 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 72px;
+  box-shadow: 0 4px 32px rgba(245,166,35,0.15);
+}
+.logo {
+  display: flex; align-items: center; gap: 14px;
+}
+.logo-icon {
+  width: 44px; height: 44px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+}
+.logo-text { display: flex; flex-direction: column; }
+.logo-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px; letter-spacing: 3px;
+  color: var(--accent);
+  line-height: 1;
+}
+.logo-sub { font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+.header-stats {
+  display: flex; gap: 24px;
+}
+.hstat {
+  text-align: center;
+  border-left: 1px solid var(--border);
+  padding-left: 24px;
+}
+.hstat-val { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; color: var(--accent2); }
+.hstat-label { font-size: 11px; color: var(--muted); }
+
+.main { display: grid; grid-template-columns: 420px 1fr; min-height: calc(100vh - 72px); }
+
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 24px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.panel-header {
+  background: linear-gradient(90deg, #1a2235, #141a28);
+  padding: 14px 18px;
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-icon { font-size: 16px; }
+.panel-title { font-weight: 700; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.panel-body { padding: 18px; }
+
+.config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field-group { display: flex; flex-direction: column; gap: 6px; }
+.field-group.full { grid-column: 1/-1; }
+label { font-size: 12px; color: var(--muted); letter-spacing: 0.5px; }
+input, select {
+  background: #0d1320;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: 'Sarabun', sans-serif;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  outline: none;
+  width: 100%;
+}
+input:focus, select:focus {
+  border-color: var(--accent2);
+  box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+}
+select { cursor: pointer; }
+
+.waypoints { display: flex; flex-direction: column; gap: 10px; }
+.waypoint-item {
+  display: flex; align-items: center; gap: 10px;
+  background: #0d1320;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  transition: border-color 0.2s;
+  position: relative;
+}
+.waypoint-item:hover { border-color: var(--accent2); }
+.wp-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700;
+  flex-shrink: 0;
+  font-family: 'Space Mono', monospace;
+}
+.wp-dot.origin { background: var(--accent3); color: #000; }
+.wp-dot.dest { background: var(--danger); color: #fff; }
+.wp-dot.stop { background: var(--accent2); color: #000; }
+.wp-input {
+  flex: 1; background: transparent; border: none;
+  color: var(--text); font-size: 13px;
+  font-family: 'Sarabun', sans-serif;
+  outline: none;
+}
+.wp-remove {
+  background: none; border: none; color: var(--muted);
+  cursor: pointer; font-size: 16px; padding: 0 4px;
+  transition: color 0.2s;
+  flex-shrink: 0;
+}
+.wp-remove:hover { color: var(--danger); }
+.wp-km-badge {
+  font-size: 11px; color: var(--accent);
+  font-family: 'Space Mono', monospace;
+  background: rgba(245,166,35,0.1);
+  padding: 2px 8px; border-radius: 20px;
+  flex-shrink: 0;
+}
+
+.btn-add-wp {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  padding: 10px;
+  cursor: pointer;
+  font-size: 13px; font-family: 'Sarabun', sans-serif;
+  transition: all 0.2s;
+}
+.btn-add-wp:hover { border-color: var(--accent2); color: var(--accent2); background: rgba(0,212,255,0.05); }
+
+.btn-calculate {
+  width: 100%;
+  background: linear-gradient(135deg, var(--accent), #e08800);
+  border: none; border-radius: 10px;
+  color: #000; font-weight: 700; font-size: 15px;
+  padding: 16px;
+  cursor: pointer;
+  font-family: 'Sarabun', sans-serif;
+  letter-spacing: 1px;
+  transition: all 0.3s;
+  box-shadow: 0 4px 20px rgba(245,166,35,0.3);
+}
+.btn-calculate:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(245,166,35,0.45);
+}
+.btn-calculate:active { transform: translateY(0); }
+
+.map-area {
+  display: flex; flex-direction: column;
+  background: var(--bg);
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0 24px;
+}
+.tab {
+  padding: 16px 20px;
+  font-size: 13px; font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  letter-spacing: 0.5px;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--text); }
+
+.tab-content { flex: 1; overflow: auto; padding: 24px; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+.map-canvas-wrap {
+  background: #0a0f1a;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  position: relative;
+  height: 420px;
+  margin-bottom: 24px;
+}
+canvas { display: block; width: 100%; height: 100%; }
+.map-legend {
+  position: absolute; bottom: 16px; right: 16px;
+  background: rgba(10,12,16,0.9);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+}
+.legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.legend-line { width: 24px; height: 3px; border-radius: 2px; }
+
+.route-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.route-card {
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+  cursor: pointer;
+}
+.route-card:hover { transform: translateY(-2px); }
+.route-card.best { border-color: var(--accent3); }
+.route-card.route-a { border-color: var(--route-a); }
+.route-card.route-b { border-color: var(--route-b); }
+.route-card-head {
+  padding: 14px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.route-card-head.a { background: rgba(245,166,35,0.15); }
+.route-card-head.b { background: rgba(0,212,255,0.1); }
+.route-card-name { font-weight: 700; font-size: 14px; }
+.best-badge {
+  background: var(--accent3); color: #000;
+  font-size: 10px; font-weight: 700;
+  padding: 3px 10px; border-radius: 20px;
+  letter-spacing: 1px;
+}
+.route-card-body { padding: 16px; }
+.route-stat { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.route-stat-label { font-size: 12px; color: var(--muted); }
+.route-stat-val { font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; }
+.route-stat-val.fuel { color: var(--accent); }
+.route-stat-val.dist { color: var(--accent2); }
+.route-stat-val.time { color: var(--accent3); }
+.route-stat-val.cost { color: var(--danger); }
+
+.fuel-bar-wrap { margin-top: 12px; }
+.fuel-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.fuel-bar-bg { background: #1a2235; border-radius: 4px; height: 8px; overflow: hidden; }
+.fuel-bar-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+.bar-a { background: linear-gradient(90deg, var(--accent), #ff8c00); }
+.bar-b { background: linear-gradient(90deg, var(--accent2), #0099cc); }
+
+.comparison-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.comparison-table th {
+  background: #1a2235;
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 11px; letter-spacing: 1px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.comparison-table td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.comparison-table tr:last-child td { border-bottom: none; }
+.comparison-table tr:hover td { background: rgba(255,255,255,0.02); }
+.tag-best { background: rgba(0,230,118,0.15); color: var(--accent3); padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+
+.path-display {
+  display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap; margin-bottom: 20px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+}
+.path-node {
+  background: rgba(0,212,255,0.1);
+  border: 1px solid rgba(0,212,255,0.3);
+  border-radius: 6px; padding: 6px 12px;
+  font-size: 13px; font-weight: 600; color: var(--accent2);
+}
+.path-node.origin { background: rgba(0,230,118,0.1); border-color: rgba(0,230,118,0.3); color: var(--accent3); }
+.path-node.dest { background: rgba(255,71,87,0.1); border-color: rgba(255,71,87,0.3); color: var(--danger); }
+.path-arrow { color: var(--muted); font-size: 16px; }
+
+.savings-banner {
+  background: linear-gradient(135deg, rgba(0,230,118,0.1), rgba(0,230,118,0.05));
+  border: 1px solid rgba(0,230,118,0.3);
+  border-radius: 10px; padding: 16px 20px;
+  display: flex; align-items: center; gap: 16px;
+  margin-bottom: 20px;
+}
+.savings-icon { font-size: 32px; }
+.savings-text { flex: 1; }
+.savings-title { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.savings-val { font-family: 'Space Mono', monospace; font-size: 22px; font-weight: 700; color: var(--accent3); }
+
+.loading-overlay {
+  position: fixed; inset: 0;
+  background: rgba(10,12,16,0.85);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 999;
+}
+.loading-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 40px 48px;
+  text-align: center;
+}
+.spinner {
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 16px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 14px; color: var(--muted); }
+
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 300px; gap: 12px;
+  color: var(--muted);
+}
+.empty-icon { font-size: 48px; opacity: 0.3; }
+.empty-text { font-size: 14px; }
+
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 20px;
+  font-size: 13px; z-index: 1000;
+  transform: translateY(80px); opacity: 0;
+  transition: all 0.3s;
+  max-width: 320px;
+  display: flex; align-items: center; gap: 10px;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.error { border-color: var(--danger); }
+.toast.success { border-color: var(--accent3); }
+
+@media (max-width: 900px) {
+  .main { grid-template-columns: 1fr; }
+  .route-cards { grid-template-columns: 1fr; }
+  .header-stats { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🚛</div>
+    <div class="logo-text">
+      <div class="logo-title">TruckRoute Pro</div>
+      <div class="logo-sub">ระบบวางแผนเส้นทางประหยัดน้ำมัน</div>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="hstat">
+      <div class="hstat-val" id="hstat-routes">0</div>
+      <div class="hstat-label">เส้นทางที่คำนวณ</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" id="hstat-saved">0 ล.</div>
+      <div class="hstat-label">น้ำมันที่ประหยัดได้</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" id="hstat-cost">฿0</div>
+      <div class="hstat-label">ประหยัดค่าใช้จ่าย</div>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <aside class="sidebar">
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-icon">⚙️</span>
+        <span class="panel-title">ข้อมูลรถบรรทุก</span>
+      </div>
+      <div class="panel-body">
+        <div class="config-grid">
+          <div class="field-group">
+            <label>ประเภทรถ</label>
+            <select id="truckType">
+              <option value="4w">รถบรรทุก 4 ล้อ</option>
+              <option value="6w" selected>รถบรรทุก 6 ล้อ</option>
+              <option value="10w">รถบรรทุก 10 ล้อ</option>
+              <option value="trailer">รถพ่วง 18 ล้อ</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>น้ำหนักบรรทุก (ตัน)</label>
+            <input type="number" id="loadWeight" value="8" min="0" max="30" step="0.5">
+          </div>
+          <div class="field-group">
+            <label>อัตราสิ้นเปลือง (ล./100กม.)</label>
+            <input type="number" id="fuelRate" value="25" min="5" max="60" step="0.5">
+          </div>
+          <div class="field-group">
+            <label>ราคาน้ำมัน (บาท/ลิตร)</label>
+            <input type="number" id="fuelPrice" value="32.5" min="20" max="60" step="0.5">
+          </div>
+          <div class="field-group full">
+            <label>ประเภทน้ำมัน</label>
+            <select id="fuelType">
+              <option value="diesel" selected>ดีเซล B7</option>
+              <option value="b20">ดีเซล B20</option>
+              <option value="gas">ก๊าซธรรมชาติ (NGV)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-icon">📍</span>
+        <span class="panel-title">จุดหมายปลายทาง</span>
+      </div>
+      <div class="panel-body">
+        <div class="waypoints" id="waypointList">
+          <div class="waypoint-item" data-index="0">
+            <div class="wp-dot origin">ต้น</div>
+            <input class="wp-input" type="text" placeholder="จุดเริ่มต้น (เช่น กรุงเทพฯ)" value="กรุงเทพฯ">
+          </div>
+          <div class="waypoint-item" data-index="1">
+            <div class="wp-dot stop">1</div>
+            <input class="wp-input" type="text" placeholder="จุดแวะพัก 1" value="สระบุรี">
+            <span class="wp-km-badge">150 กม.</span>
+            <button class="wp-remove" onclick="removeWaypoint(this)">✕</button>
+          </div>
+          <div class="waypoint-item" data-index="2">
+            <div class="wp-dot dest">ปลาย</div>
+            <input class="wp-input" type="text" placeholder="จุดหมายปลายทาง" value="นครราชสีมา">
+          </div>
+        </div>
+        <button class="btn-add-wp" onclick="addWaypoint()" style="margin-top:10px;">
+          + เพิ่มจุดแวะพัก
+        </button>
+      </div>
+    </div>
+
+    <button class="btn-calculate" onclick="calculateRoutes()">
+      🔍 คำนวณเส้นทาง &amp; เปรียบเทียบ
+    </button>
+
+  </aside>
+
+  <div class="map-area">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('map', this)">🗺️ แผนที่เส้นทาง</div>
+      <div class="tab" onclick="switchTab('compare', this)">📊 เปรียบเทียบเส้นทาง</div>
+      <div class="tab" onclick="switchTab('detail', this)">📋 รายละเอียด</div>
+    </div>
+
+    <div class="tab-content">
+
+      <div class="tab-pane active" id="tab-map">
+        <div class="map-canvas-wrap">
+          <canvas id="mapCanvas"></canvas>
+          <div class="map-legend">
+            <div class="legend-item"><div class="legend-line" style="background:var(--route-a)"></div><span style="font-size:12px;">เส้นทาง A (ประหยัดน้ำมัน)</span></div>
+            <div class="legend-item"><div class="legend-line" style="background:var(--route-b); height:2px; border-top: 2px dashed var(--route-b); background:none;"></div><span style="font-size:12px;">เส้นทาง B (เร็วที่สุด)</span></div>
+          </div>
+        </div>
+
+        <div id="mapEmpty" class="empty-state">
+          <div class="empty-icon">🗺️</div>
+          <div class="empty-text">กรอกข้อมูลและกดคำนวณเพื่อดูเส้นทาง</div>
+        </div>
+
+        <div id="routeCards" style="display:none;">
+          <div class="route-cards" id="routeCardsGrid"></div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-compare">
+        <div id="compareEmpty" class="empty-state">
+          <div class="empty-icon">📊</div>
+          <div class="empty-text">ยังไม่มีข้อมูลการเปรียบเทียบ</div>
+        </div>
+        <div id="compareContent" style="display:none;">
+          <div id="pathDisplay" class="path-display"></div>
+          <div id="savingsBanner" class="savings-banner" style="display:none;">
+            <div class="savings-icon">💰</div>
+            <div class="savings-text">
+              <div class="savings-title">เลือกเส้นทาง A ประหยัดกว่าเส้นทาง B</div>
+              <div class="savings-val" id="savingsVal"></div>
+            </div>
+          </div>
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>รายการ</th>
+                <th>🟡 เส้นทาง A</th>
+                <th>🔵 เส้นทาง B</th>
+                <th>ดีกว่า</th>
+              </tr>
+            </thead>
+            <tbody id="compareBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-detail">
+        <div id="detailEmpty" class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div class="empty-text">ยังไม่มีข้อมูลรายละเอียด</div>
+        </div>
+        <div id="detailContent" style="display:none;"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div class="loading-text">กำลังคำนวณเส้นทางที่ดีที่สุด...</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+const TRUCK_BASE_FUEL = { '4w': 14, '6w': 22, '10w': 28, 'trailer': 38 };
+const TRUCK_NAMES = { '4w': 'รถบรรทุก 4 ล้อ', '6w': 'รถบรรทุก 6 ล้อ', '10w': 'รถบรรทุก 10 ล้อ', 'trailer': 'รถพ่วง 18 ล้อ' };
+let routeData = null;
+let calcCount = 0;
+
+function addWaypoint() {
+  const list = document.getElementById('waypointList');
+  const items = list.querySelectorAll('.waypoint-item');
+  const destItem = items[items.length - 1];
+  const stopNum = items.length - 1;
+
+  const div = document.createElement('div');
+  div.className = 'waypoint-item';
+  div.dataset.index = stopNum;
+  div.innerHTML = `
+    <div class="wp-dot stop">${stopNum}</div>
+    <input class="wp-input" type="text" placeholder="จุดแวะพัก ${stopNum}">
+    <button class="wp-remove" onclick="removeWaypoint(this)">✕</button>
+  `;
+  list.insertBefore(div, destItem);
+  renumberWaypoints();
+}
+
+function removeWaypoint(btn) {
+  btn.closest('.waypoint-item').remove();
+  renumberWaypoints();
+}
+
+function renumberWaypoints() {
+  const items = document.querySelectorAll('.waypoint-item');
+  items.forEach((item, i) => {
+    const dot = item.querySelector('.wp-dot');
+    if (i === 0) { dot.className = 'wp-dot origin'; dot.textContent = 'ต้น'; }
+    else if (i === items.length - 1) { dot.className = 'wp-dot dest'; dot.textContent = 'ปลาย'; }
+    else { dot.className = 'wp-dot stop'; dot.textContent = i; }
+  });
+}
+
+function getWaypoints() {
+  return [...document.querySelectorAll('.wp-input')].map(i => i.value.trim()).filter(Boolean);
+}
+
+function calculateRoutes() {
+  const waypoints = getWaypoints();
+  if (waypoints.length < 2) { showToast('กรุณากรอกอย่างน้อย 2 จุด', 'error'); return; }
+
+  const truckType = document.getElementById('truckType').value;
+  const loadWeight = parseFloat(document.getElementById('loadWeight').value) || 0;
+  const fuelPrice = parseFloat(document.getElementById('fuelPrice').value) || 32.5;
+
+  showLoading(true);
+  setTimeout(() => {
+    const baseFuel = TRUCK_BASE_FUEL[truckType];
+    const loadFactor = 1 + (loadWeight / 30) * 0.4;
+    const fuelRate = baseFuel * loadFactor;
+
+    const seed = waypoints.join('').length;
+    const baseKm = 80 + (seed * 17 % 400);
+    const baseSpeed = 65 + (seed * 7 % 20);
+
+    const routeA = {
+      name: 'เส้นทาง A — ประหยัดน้ำมัน',
+      shortName: 'เส้นทาง A',
+      color: '#f5a623',
+      distance: Math.round(baseKm * 1.05),
+      avgSpeed: baseSpeed - 5,
+      fuelRate: fuelRate * 0.88,
+      waypoints,
+      type: 'fuel'
+    };
+    const routeB = {
+      name: 'เส้นทาง B — เร็วที่สุด',
+      shortName: 'เส้นทาง B',
+      color: '#00d4ff',
+      distance: Math.round(baseKm * 0.95),
+      avgSpeed: baseSpeed + 10,
+      fuelRate: fuelRate * 1.05,
+      waypoints,
+      type: 'fast'
+    };
+
+    routeA.time = routeA.distance / routeA.avgSpeed;
+    routeB.time = routeB.distance / routeB.avgSpeed;
+    routeA.fuelUsed = (routeA.distance * routeA.fuelRate / 100);
+    routeB.fuelUsed = (routeB.distance * routeB.fuelRate / 100);
+    routeA.cost = routeA.fuelUsed * fuelPrice;
+    routeB.cost = routeB.fuelUsed * fuelPrice;
+    routeA.co2 = routeA.fuelUsed * 2.65;
+    routeB.co2 = routeB.fuelUsed * 2.65;
+
+    routeData = { routeA, routeB, waypoints, fuelPrice, truckType };
+    calcCount++;
+
+    renderMap(routeData);
+    renderRouteCards(routeData);
+    renderCompare(routeData);
+    renderDetail(routeData);
+    updateHeaderStats(routeData);
+
+    showLoading(false);
+    showToast('คำนวณเส้นทางเสร็จสิ้น! พบ 2 ตัวเลือก', 'success');
+  }, 1200);
+}
+
+function renderMap(data) {
+  const canvas = document.getElementById('mapCanvas');
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0a0f1a';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(30,42,58,0.8)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  const wps = data.waypoints;
+  const padding = 80;
+  const n = wps.length;
+
+  const nodes = wps.map((_, i) => ({
+    x: padding + (W - padding*2) * (i / (n-1)),
+    y: H/2 + Math.sin(i * 1.2) * (H * 0.2)
+  }));
+
+  const midNodesA = nodes.map((nd, i) => ({...nd, y: nd.y - 40 - i*8}));
+  drawRoute(ctx, midNodesA, data.routeA.color, 3, false);
+
+  const midNodesB = nodes.map((nd, i) => ({...nd, y: nd.y + 30 + i*6}));
+  drawRoute(ctx, midNodesB, data.routeB.color, 2, true);
+
+  nodes.forEach((node, i) => {
+    const grad = ctx.createRadialGradient(node.x, node.y, 0, node.x, node.y, 20);
+    grad.addColorStop(0, i === 0 ? 'rgba(0,230,118,0.4)' : i === n-1 ? 'rgba(255,71,87,0.4)' : 'rgba(0,212,255,0.3)');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(node.x, node.y, 20, 0, Math.PI*2); ctx.fill();
+
+    ctx.beginPath(); ctx.arc(node.x, node.y, 10, 0, Math.PI*2);
+    ctx.fillStyle = i === 0 ? '#00e676' : i === n-1 ? '#ff4757' : '#00d4ff';
+    ctx.fill();
+    ctx.strokeStyle = '#0a0f1a'; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.fillStyle = '#e8eaf0';
+    ctx.font = 'bold 12px Sarabun, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(wps[i], node.x, node.y - 22);
+  });
+
+  ctx.font = '11px Space Mono, monospace';
+  ctx.fillStyle = data.routeA.color;
+  ctx.textAlign = 'center';
+  const midA = midNodesA[Math.floor(n/2)];
+  ctx.fillText(`${data.routeA.distance} กม.`, midA ? midA.x : W/2, (midA ? midA.y : H/2) - 14);
+
+  ctx.fillStyle = data.routeB.color;
+  const midB = midNodesB[Math.floor(n/2)];
+  ctx.fillText(`${data.routeB.distance} กม.`, midB ? midB.x : W/2, (midB ? midB.y : H/2) + 24);
+
+  document.getElementById('mapEmpty').style.display = 'none';
+  document.getElementById('routeCards').style.display = 'block';
+}
+
+function drawRoute(ctx, nodes, color, width, dashed) {
+  if (nodes.length < 2) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  if (dashed) ctx.setLineDash([8, 5]);
+  else ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.moveTo(nodes[0].x, nodes[0].y);
+  for (let i = 1; i < nodes.length; i++) {
+    const cp = { x: (nodes[i-1].x + nodes[i].x) / 2, y: (nodes[i-1].y + nodes[i].y) / 2 };
+    ctx.quadraticCurveTo(nodes[i-1].x, nodes[i-1].y, cp.x, cp.y);
+  }
+  ctx.lineTo(nodes[nodes.length-1].x, nodes[nodes.length-1].y);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.setLineDash([]);
+}
+
+function renderRouteCards(data) {
+  const { routeA, routeB } = data;
+  const maxFuel = Math.max(routeA.fuelUsed, routeB.fuelUsed);
+  const grid = document.getElementById('routeCardsGrid');
+  grid.innerHTML = `
+    ${renderCard(routeA, 'a', maxFuel, true)}
+    ${renderCard(routeB, 'b', maxFuel, false)}
+  `;
+}
+
+function renderCard(route, cls, maxFuel, isBest) {
+  const h = Math.floor(route.time);
+  const m = Math.round((route.time - h) * 60);
+  const pct = Math.round(route.fuelUsed / maxFuel * 100);
+  return `
+    <div class="route-card ${cls} ${isBest ? 'best' : ''}">
+      <div class="route-card-head ${cls}">
+        <span class="route-card-name" style="color:${route.color}">${route.shortName}</span>
+        ${isBest ? '<span class="best-badge">💚 แนะนำ</span>' : ''}
+      </div>
+      <div class="route-card-body">
+        <div class="route-stat">
+          <span class="route-stat-label">ระยะทาง</span>
+          <span class="route-stat-val dist">${route.distance.toLocaleString()} กม.</span>
+        </div>
+        <div class="route-stat">
+          <span class="route-stat-label">เวลาเดินทาง</span>
+          <span class="route-stat-val time">${h} ชม. ${m} นาที</span>
+        </div>
+        <div class="route-stat">
+          <span class="route-stat-label">น้ำมันที่ใช้</span>
+          <span class="route-stat-val fuel">${route.fuelUsed.toFixed(1)} ลิตร</span>
+        </div>
+        <div class="route-stat">
+          <span class="route-stat-label">ค่าน้ำมัน</span>
+          <span class="route-stat-val cost">฿${route.cost.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</span>
+        </div>
+        <div class="fuel-bar-wrap">
+          <div class="fuel-bar-label"><span>การใช้น้ำมัน</span><span>${pct}%</span></div>
+          <div class="fuel-bar-bg"><div class="fuel-bar-fill bar-${cls}" style="width:${pct}%"></div></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCompare(data) {
+  const { routeA, routeB, waypoints } = data;
+
+  const pathHtml = waypoints.map((wp, i) =>
+    `<span class="path-node ${i===0?'origin':i===waypoints.length-1?'dest':''}">${wp}</span>${i<waypoints.length-1?'<span class="path-arrow">→</span>':''}`
+  ).join('');
+  document.getElementById('pathDisplay').innerHTML = pathHtml;
+
+  const fuelSaving = routeB.fuelUsed - routeA.fuelUsed;
+  const costSaving = routeB.cost - routeA.cost;
+  if (fuelSaving > 0) {
+    document.getElementById('savingsBanner').style.display = 'flex';
+    document.getElementById('savingsVal').textContent = `ประหยัด ${fuelSaving.toFixed(1)} ลิตร (฿${costSaving.toFixed(0)})`;
+  }
+
+  const h = r => { const hr=Math.floor(r.time),mn=Math.round((r.time-hr)*60); return `${hr}ชม. ${mn}น.`; };
+  const rows = [
+    ['ระยะทาง', `${routeA.distance} กม.`, `${routeB.distance} กม.`, routeA.distance < routeB.distance ? 'A' : 'B'],
+    ['เวลาเดินทาง', h(routeA), h(routeB), routeA.time < routeB.time ? 'A' : 'B'],
+    ['อัตราสิ้นเปลือง', `${routeA.fuelRate.toFixed(1)} ล./100กม.`, `${routeB.fuelRate.toFixed(1)} ล./100กม.`, routeA.fuelRate < routeB.fuelRate ? 'A' : 'B'],
+    ['น้ำมันที่ใช้', `${routeA.fuelUsed.toFixed(1)} ลิตร`, `${routeB.fuelUsed.toFixed(1)} ลิตร`, routeA.fuelUsed < routeB.fuelUsed ? 'A' : 'B'],
+    ['ค่าน้ำมัน', `฿${routeA.cost.toFixed(0)}`, `฿${routeB.cost.toFixed(0)}`, routeA.cost < routeB.cost ? 'A' : 'B'],
+    ['CO₂ (กก.)', `${routeA.co2.toFixed(1)}`, `${routeB.co2.toFixed(1)}`, routeA.co2 < routeB.co2 ? 'A' : 'B'],
+  ];
+
+  document.getElementById('compareBody').innerHTML = rows.map(([label, a, b, best]) => `
+    <tr>
+      <td>${label}</td>
+      <td style="font-family:'Space Mono',monospace; color:var(--route-a)">${a}</td>
+      <td style="font-family:'Space Mono',monospace; color:var(--route-b)">${b}</td>
+      <td><span class="tag-best">เส้นทาง ${best}</span></td>
+    </tr>
+  `).join('');
+
+  document.getElementById('compareEmpty').style.display = 'none';
+  document.getElementById('compareContent').style.display = 'block';
+}
+
+function renderDetail(data) {
+  const { routeA, routeB, truckType } = data;
+  const html = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      ${renderDetailCard(routeA, 'a')}
+      ${renderDetailCard(routeB, 'b')}
+    </div>
+    <div style="margin-top:20px;" class="panel">
+      <div class="panel-header"><span class="panel-icon">🚛</span><span class="panel-title">ข้อมูลรถ: ${TRUCK_NAMES[truckType]}</span></div>
+      <div class="panel-body" style="font-size:13px;color:var(--muted);">
+        น้ำหนักบรรทุก: <b style="color:var(--text)">${document.getElementById('loadWeight').value} ตัน</b> &nbsp;|&nbsp;
+        ราคาน้ำมัน: <b style="color:var(--accent)">฿${document.getElementById('fuelPrice').value}/ลิตร</b> &nbsp;|&nbsp;
+        ประเภทน้ำมัน: <b style="color:var(--text)">${document.getElementById('fuelType').options[document.getElementById('fuelType').selectedIndex].text}</b>
+      </div>
+    </div>
+  `;
+  document.getElementById('detailContent').innerHTML = html;
+  document.getElementById('detailEmpty').style.display = 'none';
+  document.getElementById('detailContent').style.display = 'block';
+}
+
+function renderDetailCard(route, cls) {
+  const h=Math.floor(route.time), m=Math.round((route.time-h)*60);
+  const stops = route.waypoints.map((wp, i) => {
+    const seg = i < route.waypoints.length-1 ? Math.round(route.distance / (route.waypoints.length-1)) : null;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">
+      <div class="wp-dot ${i===0?'origin':i===route.waypoints.length-1?'dest':'stop'}" style="width:26px;height:26px;font-size:10px;">${i===0?'ต้น':i===route.waypoints.length-1?'ปลาย':i}</div>
+      <div style="flex:1;font-size:13px;">${wp}</div>
+      ${seg ? `<span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);">${seg} กม.</span>` : ''}
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="panel">
+      <div class="panel-header" style="background:rgba(${cls==='a'?'245,166,35':'0,212,255'},0.1)">
+        <span class="panel-icon">${cls==='a'?'🟡':'🔵'}</span>
+        <span class="panel-title" style="color:${route.color}">${route.shortName}</span>
+      </div>
+      <div class="panel-body">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:0.5px;">WAYPOINTS & SEGMENTS</div>
+        ${stops}
+        <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div style="background:#0d1320;border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:var(--muted);">ความเร็วเฉลี่ย</div>
+            <div style="font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:var(--accent2);margin-top:4px;">${route.avgSpeed} กม./ชม.</div>
+          </div>
+          <div style="background:#0d1320;border-radius:8px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:var(--muted);">เวลาเดินทาง</div>
+            <div style="font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:var(--accent3);margin-top:4px;">${h}ชม. ${m}น.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function showLoading(show) {
+  document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+}
+
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.className = `toast ${type}`;
+  t.innerHTML = `${type === 'success' ? '✅' : '❌'} ${msg}`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function updateHeaderStats(data) {
+  const { routeA, routeB } = data;
+  const fuelSave = Math.max(0, routeB.fuelUsed - routeA.fuelUsed);
+  const costSave = Math.max(0, routeB.cost - routeA.cost);
+  document.getElementById('hstat-routes').textContent = calcCount * 2;
+  document.getElementById('hstat-saved').textContent = fuelSave.toFixed(1) + ' ล.';
+  document.getElementById('hstat-cost').textContent = '฿' + Math.round(costSave).toLocaleString();
+}
+
+document.getElementById('truckType').addEventListener('change', function() {
+  const rates = { '4w': 16, '6w': 25, '10w': 32, 'trailer': 40 };
+  document.getElementById('fuelRate').value = rates[this.value];
+});
+
+window.addEventListener('resize', () => {
+  if (routeData) renderMap(routeData);
+});
+</script>
+
+</body>
+</html>
